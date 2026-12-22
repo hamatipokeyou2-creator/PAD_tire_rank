@@ -9,6 +9,7 @@ dist = Path(__file__).resolve().parents[1] / "dist"
 def write_versions():
     assets = dist / "assets"
     files = [assets / name for name in ("catalog.js", "skills.js", "attribute-frames.png")]
+    files.append(dist / "app.js")
     files.extend(sorted((assets / "icons").glob("*.webp")))
     versions = {
         file.relative_to(dist).as_posix(): hashlib.sha256(file.read_bytes()).hexdigest()[:16]

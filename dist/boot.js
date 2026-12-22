@@ -15,6 +15,22 @@ function runScript(src) {
   });
 }
 
+async function runScriptResponse(response) {
+  const url = URL.createObjectURL(await response.blob());
+  try {
+    await runScript(url);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function loadAssetVersions() {
+  if (!/^https?:$/.test(location.protocol)) return runScript('asset-versions.js');
+  const response = await fetch('asset-versions.js', { cache: 'no-cache' });
+  if (!response.ok) throw new Error('Could not load the asset versions');
+  await runScriptResponse(response);
+}
+
 async function loadPadData(path) {
   const src = assetPath(path);
   if (src === path || !('caches' in window) || !/^https?:$/.test(location.protocol)) return runScript(src);
@@ -35,16 +51,13 @@ async function loadPadData(path) {
         // Continue reading the response when persistent storage is unavailable.
       }
     }
-    const url = URL.createObjectURL(await response.blob());
-    try {
-      await runScript(url);
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+    await runScriptResponse(response);
   } catch {
     await runScript(src);
   }
 }
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('media-cache.js').catch(() => {});
-loadPadData('assets/catalog.js').catch(() => {}).then(() => runScript('app.js'));
+loadAssetVersions().catch(() => {})
+  .then(() => loadPadData('assets/catalog.js')).catch(() => {})
+  .then(() => runScript(assetPath('app.js')));
