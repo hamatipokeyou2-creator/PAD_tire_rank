@@ -4,6 +4,8 @@ const catalog = window.PAD_CATALOG;
 const $ = id => document.getElementById(id);
 const attrs = ['なし', '火', '水', '木', '光', '闇'];
 const frameSource = assetPath('assets/attribute-frames.png');
+const portraitInset = 0.03;
+const portraitRadius = 0.05;
 const portraits = ['#e5eee6', '#f1d4c9', '#d1e3ee', '#d7ebd5', '#eee7c9', '#e7ddec'];
 const types = ['なし', '神', 'ドラゴン', '悪魔', 'マシン', 'バランス', '攻撃', '体力', '回復', '進化用', '能力覚醒用', '強化合成用', '売却用'];
 const forms = { normal: '通常・通常進化など', transform: '変身前・変身途中', transformed: '変身後', equip: 'アシスト装備' };
@@ -200,18 +202,22 @@ function initialize() {
   function portraitFor(card) {
     const portrait = element('span', 'portrait');
     portrait.setAttribute('aria-hidden', 'true');
-    portrait.style.setProperty('--portrait-bg', portraits[card.attributes[0]] ?? portraits[0]);
+    const art = element('span', 'portrait-art');
+    art.style.setProperty('--portrait-bg', portraits[card.attributes[0]] ?? portraits[0]);
+    art.style.setProperty('--portrait-inset', `${portraitInset * 100}%`);
+    art.style.setProperty('--portrait-radius', `${portraitRadius * 100}%`);
     if (card.icon) {
-      portrait.style.backgroundImage = `url("${sourceFor(card)}")`;
+      art.style.backgroundImage = `url("${sourceFor(card)}")`;
       if (card.icon === 2) {
-        portrait.classList.add('individual');
+        art.classList.add('individual');
       } else {
         const [x, y] = positionFor(card);
-        portrait.style.backgroundPosition = `${x * 100 / 9}% ${y * 100 / 9}%`;
+        art.style.backgroundPosition = `${x * 100 / 9}% ${y * 100 / 9}%`;
       }
     } else {
-      portrait.textContent = 'No.' + card.id;
+      art.textContent = 'No.' + card.id;
     }
+    portrait.append(art);
     for (const [column, row] of attributeFrames(card)) {
       const frame = element('span', 'attribute-frame');
       frame.style.backgroundImage = `url("${frameSource}")`;
@@ -693,6 +699,11 @@ function initialize() {
           const x = labelW + 16 + pos % columns * stride;
           const top = y + 12 + Math.floor(pos / columns) * stride;
           const image = card.icon && loaded.get(sourceFor(card));
+          const inset = portraitInset * tile;
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(x + inset, top + inset, tile - inset * 2, tile - inset * 2, portraitRadius * tile);
+          ctx.clip();
           ctx.fillStyle = portraits[card.attributes[0]] ?? portraits[0];
           ctx.fillRect(x, top, tile, tile);
           if (image && card.icon === 2) {
@@ -705,6 +716,7 @@ function initialize() {
             ctx.font = 'bold 16px system-ui, sans-serif';
             ctx.fillText('No.' + id, x + tile / 2, top + tile / 2);
           }
+          ctx.restore();
           for (const [column, row] of attributeFrames(card)) {
             ctx.drawImage(frames, column * tile, row * tile, tile, tile, x, top, tile, tile);
           }
