@@ -88,7 +88,8 @@ function initialize() {
   const cards = catalog.cards.map(row => {
     const [id, name, attributes, cardTypes, rarity, form, tags, , , , active, leader, icon, changes] = row;
     const search = normalize([name, ...tags.map(tag => tagNames[tag]).filter(Boolean)].join(' '));
-    return { id, name, attributes, types: cardTypes, rarity, form, tags, active, leader, icon, changes, search };
+    const activeIds = Array.isArray(active) ? active : [active];
+    return { id, name, attributes, types: cardTypes, rarity, form, tags, activeIds, leader, icon, changes, search };
   });
   const byId = new Map(cards.map(card => [card.id, card]));
   const allRare = [...new Set(cards.map(card => card.rarity).filter(Number.isInteger))].sort((a, b) => b - a);
@@ -525,12 +526,13 @@ function initialize() {
       if (chosen.form && !matchesForm(card, chosen.form)) return false;
       if (!matchTag(card, chosen.collab) || !matchTag(card, chosen.series)) return false;
 
-      const active = needsSkills ? indexedSkills?.active[card.active] : null;
+      const active = indexedSkills?.active;
+      const matchesActive = word => active && card.activeIds.some(id => active[id]?.includes(word));
       const leader = needsSkills ? indexedSkills?.leader[card.leader] : null;
-      if (!words.every(word => card.search.includes(word) || active?.includes(word) ||
+      if (!words.every(word => card.search.includes(word) || matchesActive(word) ||
           leader?.includes(word) || card.types.includes(typeNames.get(word)))) return false;
       if (!skillTerms.length) return true;
-      return skillTerms.every(term => (skillScope !== 'leader' && active?.includes(term)) ||
+      return skillTerms.every(term => (skillScope !== 'leader' && matchesActive(term)) ||
         (skillScope !== 'active' && leader?.includes(term)));
     });
     const sort = $('sort').value;

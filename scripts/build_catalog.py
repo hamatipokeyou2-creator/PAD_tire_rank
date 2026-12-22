@@ -75,11 +75,13 @@ collabs = {t["id"]: t["text"] for t in tags if t["category"] == 3}
 # The source groups most original-game series with other category-0 labels.
 series = {tag["id"]: tag["text"] for tag in tags
           if tag["category"] == 2 or 12 <= tag["id"] <= 61 or tag["id"] in (167, 168, 170)}
+def positive_ids(value):
+    values = value if isinstance(value, list) else [value]
+    return [item for item in values if type(item) is int and item > 0]
+
+
 def transformed_ids(skill):
-    target = skill.get("changeMonsterNo")
-    if isinstance(target, list):
-        return {value for value in target if isinstance(value, int) and value > 0}
-    return {target} if isinstance(target, int) and target > 0 else set()
+    return set(positive_ids(skill.get("changeMonsterNo")))
 
 
 transformations = set().union(*(transformed_ids(skill) for skill in skills.values()))
@@ -93,14 +95,14 @@ for key, monster in sorted(monsters.items(), key=lambda p: -int(p[0])):
         missing.append(no)
     tagged = taggings.get(key, [])
     attrs = [a or 0 for a in monster["attributes"]]
-    active = skills.get(str(monster.get("skill")), {})
-    changes = bool(transformed_ids(active))
+    skill_ids = positive_ids(monster.get("skill"))
+    changes = any(transformed_ids(skills.get(str(skill_id), {})) for skill_id in skill_ids)
     form = ("equip" if monster["evolutionType"] == 5 or 49 in monster["awakens"] else
             "transformed" if no in transformations else "transform" if changes else "normal")
     cards.append([
         no, monster["name"], attrs, [t for t in monster["types"] if t], monster["rare"], form,
         tagged, [a for a in monster["awakens"] if a], monster.get("superAwakens") or [],
-        (monster.get("synchroAwaken") or {}).get("awaken") or 0, monster.get("skill") or 0,
+        (monster.get("synchroAwaken") or {}).get("awaken") or 0, skill_ids,
         monster.get("leaderSkill") or 0, 2 if no in overrides else int(no in icon_ids), changes
     ])
 write("catalog", {
