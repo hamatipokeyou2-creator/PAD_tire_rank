@@ -6,7 +6,7 @@
   <meta name="description" content="パズドラのモンスターを探して、ドラッグでティア表を作成。">
   <meta name="theme-color" content="#17191e">
   <title>パズドラ ティア表メーカー</title>
-  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="styles.css?v=3">
   <script defer src="boot.js?v=2"></script>
 </head>
 <body>
@@ -94,6 +94,7 @@
           </select></label>
         </div>
         <div class="selection-controls">
+          <button id="exclude-assist" type="button" class="control-button" aria-pressed="false">アシスト装備を除外</button>
           <button id="pick-mode" type="button" class="control-button" aria-pressed="false">まとめて選択</button>
           <div id="selection-actions" hidden>
             <button id="select-visible" type="button" class="control-button" disabled>表示中を選択</button>

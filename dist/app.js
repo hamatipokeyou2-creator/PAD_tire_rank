@@ -9,6 +9,10 @@ const portraitRadius = 0.05;
 const portraits = ['#e5eee6', '#f1d4c9', '#d1e3ee', '#d7ebd5', '#eee7c9', '#e7ddec'];
 const types = ['なし', '神', 'ドラゴン', '悪魔', 'マシン', 'バランス', '攻撃', '体力', '回復', '進化用', '能力覚醒用', '強化合成用', '売却用'];
 const forms = { normal: '通常・通常進化など', transform: '変身前・変身途中', transformed: '変身後', equip: 'アシスト装備' };
+const rankNameColumns = 6;
+const rankNameRows = 2;
+const rankNameSegmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ja') : null;
+const awakeningAssist = 49;
 const rankNames = ['S', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'];
 const rankColors = ['#fa8179', '#f4af6c', '#edcd74', '#afd189', '#7cc5ad', '#75c0e0', '#98b6f1', '#bc9ce4', '#e19cc3', '#d0b295', '#a4c3bb', '#b2bdc7'];
 const key = 'pad-tier-board-v1';
@@ -76,6 +80,23 @@ function catalogTerm(term) {
   return null;
 }
 
+function rankNameCharacters(value) {
+  return rankNameSegmenter
+    ? Array.from(rankNameSegmenter.segment(value), part => part.segment)
+    : Array.from(value);
+}
+
+function formatRankName(value) {
+  const lines = value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (lines.length <= rankNameRows && lines.every(line => rankNameCharacters(line).length <= rankNameColumns)) {
+    return lines.join('\n');
+  }
+  const chars = rankNameCharacters(lines.join(''));
+  return Array.from({ length: rankNameRows }, (_, index) =>
+    chars.slice(index * rankNameColumns, (index + 1) * rankNameColumns).join('')
+  ).filter(Boolean).join('\n');
+}
+
 if (!catalog) {
   $('result-count').textContent = '図鑑データを読み込めませんでした。ファイル一式を展開して開いてください。';
 } else {
@@ -88,10 +109,10 @@ function initialize() {
     tagNames[id] = name.endsWith('コラボ') ? name : name + 'コラボ';
   }
   const cards = catalog.cards.map(row => {
-    const [id, name, attributes, cardTypes, rarity, form, tags, , , , active, leader, icon, changes] = row;
+    const [id, name, attributes, cardTypes, rarity, form, tags, awakenings, , , active, leader, icon, changes] = row;
     const search = normalize([name, ...tags.map(tag => tagNames[tag]).filter(Boolean)].join(' '));
     const activeIds = Array.isArray(active) ? active : [active];
-    return { id, name, attributes, types: cardTypes, rarity, form, tags, activeIds, leader, icon, changes, search };
+    return { id, name, attributes, types: cardTypes, rarity, form, tags, assistEquip: awakenings?.includes(awakeningAssist) ?? false, activeIds, leader, icon, changes, search };
   });
   const byId = new Map(cards.map(card => [card.id, card]));
   const allRare = [...new Set(cards.map(card => card.rarity).filter(Number.isInteger))].sort((a, b) => b - a);
@@ -110,6 +131,8 @@ function initialize() {
   let statusTimer;
   let skillsPromise;
   let picking = false;
+  const assistToggle = $('exclude-assist');
+  let excludeAssist = false;
   const selected = new Set();
 
   function newRank(index) {
@@ -129,7 +152,7 @@ function initialize() {
       }) : [];
       const ranks = data.ranks.map((rank, index) => {
         const clean = newRank(index);
-        if (typeof rank?.name === 'string') clean.name = rank.name.slice(0, 12).trim() || clean.name;
+        if (typeof rank?.name === 'string') clean.name = formatRankName(rank.name) || clean.name;
         clean.ids = uniqueIds(rank?.ids);
         return clean;
       });
@@ -269,17 +292,25 @@ function initialize() {
       row.dataset.dropZone = index;
       const label = element('div', 'rank-label');
       label.style.setProperty('--rank-color', rankColors[index]);
-      const name = element('input');
-      name.type = 'text';
-      name.maxLength = 12;
+      const name = element('textarea');
       name.value = rank.name;
+      name.spellcheck = false;
+      name.title = '全角6文字×2行まで';
       name.setAttribute('aria-label', (index + 1) + '段目のランク名');
-      name.addEventListener('change', () => {
-        rank.name = name.value.trim() || rankNames[index];
-        name.value = rank.name;
+      function sizeName() {
+        name.rows = formatRankName(name.value).includes('\n') || name.value.includes('\n') ? 2 : 1;
+        name.toggleAttribute('data-short', rankNameCharacters(name.value).length <= 2);
+      }
+      sizeName();
+      name.addEventListener('input', () => {
+        rank.name = formatRankName(name.value) || rankNames[index];
+        sizeName();
         save();
       });
-      name.addEventListener('keydown', event => { if (event.key === 'Enter') name.blur(); });
+      name.addEventListener('blur', () => {
+        name.value = rank.name;
+        sizeName();
+      });
       label.append(name);
       const contents = element('div', 'drop-items rank-items');
       contents.append(...rank.ids.map(id => cardButton(byId.get(id), true)));
@@ -522,7 +553,7 @@ function initialize() {
 
     const matchTag = (card, tag) => tag === '' || card.tags.includes(Number(tag));
     const matches = cards.filter(card => {
-      if (allPlaced.has(card.id) || !conditions.every(matches => matches(card))) return false;
+      if (allPlaced.has(card.id) || (excludeAssist && card.assistEquip) || !conditions.every(matches => matches(card))) return false;
       if (attributes.length) {
         const match = ([index, value]) => (card.attributes[index] ?? 0) === value;
         if (!(attributeMode === 'or' ? attributes.some(match) : attributes.every(match))) return false;
@@ -633,10 +664,25 @@ function initialize() {
 
   for (const id of ['query', 'skill-query']) $(id).addEventListener('input', searchAgain);
   for (const id of [...attributeFields, ...selects, 'attribute-mode', 'sort', 'skill-scope']) $(id).addEventListener('change', searchAgain);
+  function setAssistExclusion(value) {
+    excludeAssist = value;
+    assistToggle?.setAttribute('aria-pressed', String(value));
+    if (value) {
+      for (const id of selected) {
+        if (byId.get(id).assistEquip) selected.delete(id);
+      }
+    }
+  }
+
+  assistToggle?.addEventListener('click', () => {
+    setAssistExclusion(!excludeAssist);
+    searchAgain();
+  });
   $('reset-filters').addEventListener('click', () => {
     for (const id of [...attributeFields, ...filters]) $(id).value = '';
     $('attribute-mode').value = 'and';
     $('skill-scope').value = 'active';
+    setAssistExclusion(false);
     searchAgain();
   });
 
@@ -669,13 +715,16 @@ function initialize() {
       const columns = Math.max(8, Math.ceil(Math.sqrt(snapshot.ranks.reduce((sum, rank) => sum + rank.ids.length, 0))));
       const tile = 100;
       const stride = 112;
-      const labelW = 145;
       const titleH = 78;
       const rows = snapshot.ranks.map(rank => Math.max(1, Math.ceil(rank.ids.length / columns)));
+      const names = snapshot.ranks.map(rank => rank.name.split('\n'));
       const canvas = element('canvas');
+      const ctx = canvas.getContext('2d');
+      const rankFont = 'bold 34px system-ui, sans-serif';
+      ctx.font = rankFont;
+      const labelW = Math.max(145, Math.ceil(Math.max(...names.flat().map(line => ctx.measureText(line).width))) + 28);
       canvas.width = labelW + columns * stride + 20;
       canvas.height = titleH + rows.reduce((sum, row) => sum + stride * row + 12, 0);
-      const ctx = canvas.getContext('2d');
       ctx.fillStyle = '#1d2026';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = '#14161a';
@@ -691,9 +740,13 @@ function initialize() {
         ctx.fillRect(0, y, labelW, height);
         ctx.fillStyle = rankColors[index];
         ctx.fillRect(0, y, 5, height);
-        ctx.font = 'bold 34px system-ui, sans-serif';
+        ctx.font = rankFont;
         ctx.textAlign = 'center';
-        ctx.fillText(textWithin(ctx, rank.name, labelW - 18), labelW / 2, y + height / 2);
+        const lines = names[index];
+        lines.forEach((line, row) => {
+          const offset = (row - (lines.length - 1) / 2) * 40;
+          ctx.fillText(line, (labelW + 5) / 2, y + height / 2 + offset);
+        });
         rank.ids.forEach((id, pos) => {
           const card = byId.get(id);
           const x = labelW + 16 + pos % columns * stride;
