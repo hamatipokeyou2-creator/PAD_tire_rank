@@ -66,6 +66,7 @@ def check_assets():
 
 
 def main():
+    icons.mkdir(parents=True, exist_ok=True)
     old = json.loads(state_path.read_text()) if state_path.exists() else {}
     release = json.loads(download(f"{api}/branches/master"))["commit"]
     tree = json.loads(download(release["commit"]["tree"]["url"] + "?recursive=1"))
