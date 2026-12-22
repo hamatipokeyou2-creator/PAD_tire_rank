@@ -31,7 +31,8 @@
 
 ## データと構成
 
-- 日本語の図鑑データ、スキル、覚醒名、タグは [みんなで作るパズドラモンスターデータベース](https://padmdb.rainbowsite.net/) を参照しました。モンスター情報の元データ更新日は2026-12-18です。収録件数は14,448件です。
+- 日本語の図鑑データ、スキル、タグは [みんなで作るパズドラモンスターデータベース](https://padmdb.rainbowsite.net/) を参照しました。モンスター情報の元データ更新日は2026-12-18です。収録件数は14,448件です。
 - 画像は [P&D Dash Formationの日本語スプライト](https://github.com/Mapaler/PADDashFormation/tree/master/images/cards_ja) から、図鑑番号ごとに100×100pxの領域を切り出し、WebPの画像シートにまとめています。属性枠には同プロジェクトの [CARDFRAME2.png](https://github.com/Mapaler/PADDashFormation/blob/master/images/CARDFRAME2.png) を使用しています。ゲーム画像の権利は各権利者に帰属します。
 - `dist/` がサイト本体です。静的ホスティング時は、このディレクトリの中身をそのまま配信できます。
-- `scripts/build_catalog.py` は元データ更新用です。上記図鑑の `listJson/` から `monster_list_full.json`、`skill_list.json`、`leader_skill_list.json`、`tags.json`、`taggings.json` を取得し、図鑑サイトのアプリ用JSを `padmdb.js` として同じディレクトリに置きます。画像シート `CARDS_*.PNG` をその中の `sheets/` に置き、Pillowが入ったPythonで `python scripts/build_catalog.py <元データのディレクトリ>` を実行します。図鑑サイトの実装変更で覚醒名を取得できなくなった場合は、取得処理の更新が必要です。
+- `python scripts/update_catalog.py` で元データを更新します。更新時はPillowが必要です。GitHub Actionsでは毎時37分に確認し、差分があるときだけ図鑑を更新してGitHub Pagesに反映します。手動実行にも対応します。
+- ブラウザは版情報を確認し、取得済みの図鑑・スキルデータとアイコンを保存します。版が変わったファイルは新しいものを取得します。ブラウザで保存を消去した場合は再取得します。
